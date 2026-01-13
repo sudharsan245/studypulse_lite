@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'services/storage_service.dart';
 import 'services/notification_service.dart';
-import 'pages/home_page.dart';
+import 'config/app_theme.dart';
+import 'pages/splash_screen.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -18,36 +19,64 @@ void main() async {
   if (reminderTime != null) {
     await notificationService.scheduleDailyReminder(reminderTime);
   }
+
+  // Get saved theme color
+  final themeColorIndex = await storageService.getThemeColorIndex();
   
-  runApp(StudyPulseLiteApp(storageService: storageService));
+  runApp(StudyPulseLiteApp(
+    storageService: storageService,
+    initialThemeIndex: themeColorIndex,
+  ));
 }
 
-class StudyPulseLiteApp extends StatelessWidget {
+class StudyPulseLiteApp extends StatefulWidget {
   final StorageService storageService;
+  final int initialThemeIndex;
   
-  const StudyPulseLiteApp({super.key, required this.storageService});
+  const StudyPulseLiteApp({
+    super.key,
+    required this.storageService,
+    required this.initialThemeIndex,
+  });
+
+  @override
+  State<StudyPulseLiteApp> createState() => StudyPulseLiteAppState();
+
+  // Static method to access the state from anywhere
+  static StudyPulseLiteAppState? of(BuildContext context) {
+    return context.findAncestorStateOfType<StudyPulseLiteAppState>();
+  }
+}
+
+class StudyPulseLiteAppState extends State<StudyPulseLiteApp> {
+  late int _themeColorIndex;
+
+  @override
+  void initState() {
+    super.initState();
+    _themeColorIndex = widget.initialThemeIndex;
+  }
+
+  void updateTheme(int colorIndex) async {
+    setState(() {
+      _themeColorIndex = colorIndex;
+    });
+    await widget.storageService.setThemeColorIndex(colorIndex);
+  }
+
+  int get currentThemeIndex => _themeColorIndex;
 
   @override
   Widget build(BuildContext context) {
+    final seedColor = AppTheme.themes[_themeColorIndex].seedColor;
+
     return MaterialApp(
       title: 'StudyPulse Lite',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: Colors.indigo,
-          brightness: Brightness.light,
-        ),
-        useMaterial3: true,
-      ),
-      darkTheme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: Colors.indigo,
-          brightness: Brightness.dark,
-        ),
-        useMaterial3: true,
-      ),
+      theme: AppTheme.buildLightTheme(seedColor),
+      darkTheme: AppTheme.buildDarkTheme(seedColor),
       themeMode: ThemeMode.system,
-      home: HomePage(storageService: storageService),
+      home: SplashScreen(storageService: widget.storageService),
     );
   }
 }
